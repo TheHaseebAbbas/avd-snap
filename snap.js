@@ -39,7 +39,9 @@ public static class Win {
   }
 }
 '@
-$phones = @($env:AVD_SNAP_PHONES | ConvertFrom-Json)
+# In two steps: Windows PowerShell passes a list from JSON on as one single item.
+$parsed = ConvertFrom-Json $env:AVD_SNAP_PHONES
+$phones = @($parsed)
 function Invoke-Snap($phones) {
 foreach ($window in [Win]::All()) {
   if ($window.Value -notmatch '^Android Emulator - (.+):\\d+$') { continue }

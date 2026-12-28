@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Fixed: Snap Now and the automatic move failed on computers with more than one emulator.
+
 ## 1.3.0
 
 First public release.

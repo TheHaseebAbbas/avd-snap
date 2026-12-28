@@ -17,8 +17,11 @@ const GAP = 3;
 
 function run(file, args, env = {}, timeout = 20000) {
   return new Promise((resolve, reject) => {
-    execFile(file, args, { timeout, windowsHide: true, env: { ...process.env, ...env } }, (error, stdout) =>
-      error ? reject(error) : resolve(stdout));
+    execFile(file, args, { timeout, windowsHide: true, env: { ...process.env, ...env } }, (error, stdout, stderr) => {
+      // The error's own message repeats the whole script; what went wrong is in stderr.
+      if (error) reject(new Error(stderr.trim() || `${file} failed (${error.killed ? 'took too long' : error.code})`));
+      else resolve(stdout);
+    });
   });
 }
 
