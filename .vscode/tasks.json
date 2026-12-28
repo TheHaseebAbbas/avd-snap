@@ -1,0 +1,14 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Pack VSIX",
+      "type": "shell",
+      "command": "python pack.py",
+      "osx": { "command": "python3 pack.py" },
+      "linux": { "command": "python3 pack.py" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    }
+  ]
+}

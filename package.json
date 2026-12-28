@@ -1,0 +1,53 @@
+{
+  "name": "avd-snap",
+  "displayName": "AVD Snap: Android Emulator Position & Size",
+  "description": "Opens every Android emulator at the same place and size, with no emulator names to set up.",
+  "version": "1.3.0",
+  "publisher": "thehaseebabbas",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/TheHaseebAbbas/avd-snap.git" },
+  "bugs": { "url": "https://github.com/TheHaseebAbbas/avd-snap/issues" },
+  "homepage": "https://github.com/TheHaseebAbbas/avd-snap#readme",
+  "icon": "icon.png",
+  "galleryBanner": { "color": "#12302b", "theme": "dark" },
+  "keywords": ["android", "emulator", "avd", "flutter", "react native", "window position", "window size"],
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "extensionKind": ["ui"],
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "avdSnap.snapNow", "title": "AVD Snap: Snap Now" },
+      { "command": "avdSnap.change", "title": "AVD Snap: Change Side and Size" },
+      { "command": "avdSnap.apply", "title": "AVD Snap: Apply Now and Show Places" }
+    ],
+    "configuration": {
+      "title": "AVD Snap",
+      "properties": {
+        "avdSnap.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Keep every Android emulator at the place and size below."
+        },
+        "avdSnap.side": {
+          "type": "string",
+          "enum": ["right", "left"],
+          "enumDescriptions": ["At the right edge of the main screen (default)", "At the left edge of the main screen"],
+          "default": "right",
+          "scope": "application",
+          "description": "The side of the main screen the emulator opens at."
+        },
+        "avdSnap.height": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 0.9,
+          "default": 0.746,
+          "scope": "application",
+          "description": "How much of the free height of the screen the phone takes. From 0.2 to 0.9, for example 0.6 for 60%. Default: 0.746. Made smaller where it would not fit."
+        }
+      }
+    }
+  }
+}
