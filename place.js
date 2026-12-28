@@ -15,9 +15,9 @@ const TITLE = 39;
 const BUTTONS = 46;
 const GAP = 3;
 
-function run(file, args, env = {}) {
+function run(file, args, env = {}, timeout = 20000) {
   return new Promise((resolve, reject) => {
-    execFile(file, args, { timeout: 20000, windowsHide: true, env: { ...process.env, ...env } }, (error, stdout) =>
+    execFile(file, args, { timeout, windowsHide: true, env: { ...process.env, ...env } }, (error, stdout) =>
       error ? reject(error) : resolve(stdout));
   });
 }

@@ -1,6 +1,10 @@
 // Moves and resizes the windows of emulators that are already open. Windows only.
 const { placeFor, run } = require('./place');
 
+// An emulator that started this long ago, or less, may have missed its place.
+const JUST_STARTED_S = 60;
+const WAIT_FOR_WINDOW_S = 30;
+
 const isSupported = process.platform === 'win32';
 
 // Like the screen, windows are measured in scaled units here, because Windows
@@ -35,7 +39,8 @@ public static class Win {
   }
 }
 '@
-$phones = $env:AVD_SNAP_PHONES | ConvertFrom-Json
+$phones = @($env:AVD_SNAP_PHONES | ConvertFrom-Json)
+function Invoke-Snap($phones) {
 foreach ($window in [Win]::All()) {
   if ($window.Value -notmatch '^Android Emulator - (.+):\\d+$') { continue }
   $name = $Matches[1]
@@ -56,6 +61,28 @@ foreach ($window in [Win]::All()) {
   # 0x14: keep the window order and do not take the focus.
   if ([Win]::SetWindowPos($h, [IntPtr]::Zero, $to.x - ($origin.X - $outer.L), $to.y, $w, $t, 0x14)) { "ok $name" } else { "failed $name" }
 }
+}
+if (-not $env:AVD_SNAP_JUST_STARTED) { Invoke-Snap $phones; return }
+
+# Only the emulators that started just now, each as soon as its window is there.
+$since = (Get-Date).AddSeconds(-[int]$env:AVD_SNAP_JUST_STARTED)
+$commands = @(Get-CimInstance Win32_Process -Filter "Name like 'qemu-system%'" |
+  Where-Object { $_.CreationDate -gt $since } | ForEach-Object { $_.CommandLine })
+$waiting = @($phones | Where-Object {
+  $pattern = '(-avd\\s+|@)"?' + [regex]::Escape($_.name) + '"?(\\s|$)'
+  @($commands -match $pattern).Count -gt 0
+})
+$until = (Get-Date).AddSeconds([int]$env:AVD_SNAP_WAIT)
+while ($waiting.Count -and (Get-Date) -lt $until) {
+  $titles = @([Win]::All() | ForEach-Object { $_.Value })
+  $open = @($waiting | Where-Object { @($titles -like "Android Emulator - $($_.name):*").Count -gt 0 })
+  if ($open.Count) {
+    # The emulator still arranges its window right after showing it.
+    Start-Sleep -Milliseconds 1500
+    Invoke-Snap $open
+    $waiting = @($waiting | Where-Object { $open.name -notcontains $_.name })
+  } else { Start-Sleep -Milliseconds 300 }
+}
 `;
 
 function boundsFor(width, height, screen, options) {
@@ -63,8 +90,7 @@ function boundsFor(width, height, screen, options) {
   return { x, y, width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
-/** Snaps the open windows of these emulators and returns the names it moved and could not move. */
-async function snapOpen(phones, screen, options) {
+async function snap(phones, screen, options, env, timeout) {
   const targets = phones.map(({ name, width, height }) => {
     const short = Math.min(width, height);
     const long = Math.max(width, height);
@@ -75,10 +101,18 @@ async function snapOpen(phones, screen, options) {
     };
   });
   const output = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SCRIPT],
-    { AVD_SNAP_PHONES: JSON.stringify(targets) });
+    { AVD_SNAP_PHONES: JSON.stringify(targets), ...env }, timeout);
   const names = (word) => output.split(/\r?\n/).filter((line) => line.startsWith(`${word} `))
     .map((line) => line.slice(word.length + 1));
   return { moved: names('ok'), failed: names('failed') };
 }
 
-module.exports = { isSupported, snapOpen };
+/** Snaps the open windows of these emulators and returns the names it moved and could not move. */
+const snapOpen = (phones, screen, options) => snap(phones, screen, options);
+
+/** The same, but only for those that started just now, waiting for a window that is not there yet. */
+const snapJustStarted = (phones, screen, options) => snap(phones, screen, options,
+  { AVD_SNAP_JUST_STARTED: String(JUST_STARTED_S), AVD_SNAP_WAIT: String(WAIT_FOR_WINDOW_S) },
+  (WAIT_FOR_WINDOW_S + 20) * 1000);
+
+module.exports = { isSupported, snapJustStarted, snapOpen };

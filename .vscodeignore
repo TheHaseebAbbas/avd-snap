@@ -5,3 +5,4 @@ icon.svg
 pack.py
 CONTRIBUTING.md
 __pycache__/**
+images/**

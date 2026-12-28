@@ -1,16 +1,18 @@
 const vscode = require('vscode');
 const { avdHome, findEmulators, placeFor, readScreen, writePlace } = require('./place');
 const { showMenu } = require('./menu');
-const { isSupported, snapOpen } = require('./snap');
+const { isSupported, snapJustStarted, snapOpen } = require('./snap');
 
 // Looking is a few tiny file reads. Polling rather than watching the folders,
 // because a watched folder cannot be deleted on Windows.
 const LOOK_EVERY_MS = 2000;
 const SCREEN_EVERY_MS = 60000;
+const SCREEN_KEY = 'screen';
 
 function activate(context) {
   const log = vscode.window.createOutputChannel('AVD Snap');
-  let screen;
+  // Measuring takes seconds, so the last screen is used until it is done.
+  let screen = context.globalState.get(SCREEN_KEY);
   let screenReadAt = 0;
   let lastError;
 
@@ -25,20 +27,34 @@ function activate(context) {
     screenReadAt = Date.now();
     try {
       screen = await readScreen();
+      await context.globalState.update(SCREEN_KEY, screen);
     } catch (error) {
       report(error);
     }
   };
 
-  const apply = () => {
+  // An emulator that opened just before its file was corrected read the wrong place.
+  const repair = async (phones, options) => {
+    if (!isSupported) return;
+    try {
+      const { moved } = await snapJustStarted(phones, screen, options);
+      if (moved.length) log.appendLine(`${new Date().toLocaleTimeString()} Moved into place after opening: ${moved.join(', ')}`);
+    } catch (error) {
+      report(error);
+    }
+  };
+
+  const apply = ({ repairsMissed = false } = {}) => {
     if (!screen || !settings().get('enabled')) return [];
     const options = { side: settings().get('side'), height: settings().get('height') };
     const places = [];
+    const corrected = [];
     try {
       for (const phone of findEmulators()) {
         const place = placeFor(phone, screen, options);
         try {
           if (writePlace(phone.folder, place)) {
+            corrected.push(phone);
             log.appendLine(`${new Date().toLocaleTimeString()} ${phone.name}: x ${place.x}, y ${place.y}, scale ${place.scale}`);
           }
           places.push({ phone, place });
@@ -49,6 +65,7 @@ function activate(context) {
     } catch (error) {
       report(error);
     }
+    if (repairsMissed && corrected.length) repair(corrected, options);
     return places;
   };
 
@@ -74,7 +91,7 @@ function activate(context) {
     }
   };
 
-  const timer = setInterval(apply, LOOK_EVERY_MS);
+  const timer = setInterval(() => apply({ repairsMissed: true }), LOOK_EVERY_MS);
 
   context.subscriptions.push(
     log,
@@ -106,7 +123,8 @@ function activate(context) {
     }),
   );
 
-  measure().then(apply);
+  apply({ repairsMissed: true });
+  measure().then(() => apply({ repairsMissed: true }));
 }
 
 module.exports = { activate, deactivate() {} };
